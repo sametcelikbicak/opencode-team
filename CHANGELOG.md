@@ -2,6 +2,13 @@
 
 All notable changes to the OpenCode Team npm package are documented in this file.
 
+## [v2.0.2] - 2026-12-25
+
+### Changed
+- update changelog and version for v2.0.1 by @sametcelikbicak in [#134](https://github.com/sametcelikbicak/opencode-team/pull/134)
+
+### Other
+- build(deps): bump actions/setup-node in [#135](https://github.com/sametcelikbicak/opencode-team/pull/135)
 ## [v2.0.1] - 2026-11-13
 
 ### Fixed
