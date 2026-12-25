@@ -6,18 +6,58 @@ on:
       tag:
         description: 'Release tag (e.g. v0.0.4)'
         required: true
-  pull_request_target:
-    types:
-      - closed
+  push:
     branches:
       - main
+    paths:
+      - package.json
+      - CHANGELOG.md
 
 permissions:
   contents: read
 
 jobs:
+  detect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      release: ${{ steps.check.outputs.release }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      # push events cannot match on PR branch names, so treat a package.json
+      # version bump on main as the release merge signal.
+      - name: Detect release version bump
+        id: check
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "Manual dispatch — proceeding with release."
+            echo "release=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          CURRENT_VERSION=$(node -p "require('./package.json').version")
+          PREVIOUS_VERSION=$(git show HEAD^:package.json 2>/dev/null | node -e "
+            let s = '';
+            process.stdin.on('data', d => s += d);
+            process.stdin.on('end', () => console.log(JSON.parse(s).version));
+          " 2>/dev/null || true)
+
+          if [ "$CURRENT_VERSION" != "$PREVIOUS_VERSION" ]; then
+            echo "Version bumped: ${PREVIOUS_VERSION:-<none>} -> $CURRENT_VERSION"
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "package.json changed without a version bump ($CURRENT_VERSION) — skipping release."
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          fi
+
   publish:
-    if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.merged == true && startsWith(github.event.pull_request.head.ref, 'changelog/') && github.event.pull_request.head.repo.full_name == github.repository)
+    needs: detect
+    if: needs.detect.outputs.release == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: npm-publish
